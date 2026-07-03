@@ -23,7 +23,7 @@ model Faculty {
   club       Club         @relation(fields: [club_id], references: [id])
 
   created_events   EventRequest[] @relation("event_request_creator")
-  approved_events  Event[]        @relation("event_approver")
+  created_events_actual Event[]   @relation("event_creator")
 
   @@map("faculty")
 }
@@ -135,8 +135,8 @@ model Event {
   club        Club     @relation(fields: [club_id], references: [id])
   venue       String
   date_time   DateTime
-  approved_by Int
-  approver    Faculty  @relation("event_approver", fields: [approved_by], references: [id])
+  created_by  Int
+  creator     Faculty @relation("event_creator",fields: [created_by],references: [id])
   created_at  DateTime @default(now())
 
   volunteers  EventVolunteer[]
