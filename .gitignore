@@ -2,3 +2,7 @@ backend/.env
 backend/.history
 backend/node_modules/
 .history
+backend/swagger
+backend/config/swagger.js
+routes/clubs.js
+routes/events.js

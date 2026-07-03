@@ -6,7 +6,10 @@ const authRoutes = require("./routes/auth.routes");
 const facultyRoutes = require("./routes/faculty.routes");
 const clubAdminRoutes = require("./routes/clubAdmin.routes");
 const coordinatorRoutes = require("./routes/coordinator.routes");
+const superAdminRoutes = require("./routes/superAdmin.routes");
 const errorHandler = require("./middleware/errorHandler");
+const swaggerUi = require("swagger-ui-express");
+const swaggerSpec = require("./config/swagger");
 
 dotenv.config();
 
@@ -22,6 +25,11 @@ app.use("/", publicRoutes);
 app.use("/faculty", facultyRoutes);
 app.use("/club-admin", clubAdminRoutes);
 app.use("/coordinator", coordinatorRoutes);
+app.use("/super-admin", superAdminRoutes);
+
+if (process.env.ENABLE_SWAGGER !== "false") {
+    app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+}
 
 app.use(errorHandler);
 
