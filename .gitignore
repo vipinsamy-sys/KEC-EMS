@@ -1,0 +1,4 @@
+backend/.env
+backend/.history
+backend/node_modules/
+.history

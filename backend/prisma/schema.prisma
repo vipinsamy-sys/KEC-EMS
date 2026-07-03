@@ -1,0 +1,161 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Faculty login: covers Faculty + Club Admin roles (Super Admin is env-only,
+// no DB row — validated separately in the auth controller).
+// ---------------------------------------------------------------------------
+model Faculty {
+  id         Int          @id @default(autoincrement())
+  name       String
+  email      String       @unique
+  password   String
+  department String
+  phone      String
+  role       FacultyRole
+  club_id    Int
+  club       Club         @relation(fields: [club_id], references: [id])
+
+  created_events   EventRequest[] @relation("event_request_creator")
+  approved_events  Event[]        @relation("event_approver")
+
+  @@map("faculty")
+}
+
+enum FacultyRole {
+  faculty
+  club_admin
+}
+
+// ---------------------------------------------------------------------------
+// Club login: approved members only. Plain "member" = approved but not yet
+// promoted — sees only the club's event list.
+// ---------------------------------------------------------------------------
+model User {
+  id       Int      @id @default(autoincrement())
+  name     String
+  rollno   String   @unique
+  email    String   @unique
+  year     String
+  password String
+  role     UserRole @default(member)
+  club_id  Int
+  club     Club     @relation(fields: [club_id], references: [id])
+
+  volunteer_assignments EventVolunteer[]
+
+  @@map("user")
+}
+
+enum UserRole {
+  member
+  student_coordinator
+  volunteer
+}
+
+// ---------------------------------------------------------------------------
+// Club: description/banner are editable by club_admin and shown on the
+// landing page. club_admin / student_coordinator are NOT stored here —
+// they're derived by querying Faculty.role / User.role, avoiding a second
+// source of truth.
+// ---------------------------------------------------------------------------
+model Club {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  banner_url  String?
+
+  faculties      Faculty[]
+  users          User[]
+  club_join_requests ClubJoinRequest[]
+  event_requests EventRequest[]
+  events         Event[]
+
+  @@map("clubs")
+}
+
+// ---------------------------------------------------------------------------
+// New-member signup, pending faculty approval. Not login-capable until
+// approved and copied into User.
+// ---------------------------------------------------------------------------
+model ClubJoinRequest {
+  id        Int               @id @default(autoincrement())
+  name      String
+  rollno    String
+  email     String
+  year      String
+  password  String
+  club_id   Int
+  club      Club              @relation(fields: [club_id], references: [id])
+  status    RequestStatus     @default(pending)
+  created_at DateTime         @default(now())
+
+  @@map("club_join_request")
+}
+
+// ---------------------------------------------------------------------------
+// Faculty-created events awaiting club admin approval.
+// ---------------------------------------------------------------------------
+model EventRequest {
+  id          Int           @id @default(autoincrement())
+  title       String
+  description String
+  club_id     Int
+  club        Club          @relation(fields: [club_id], references: [id])
+  venue       String
+  date_time   DateTime
+  status      RequestStatus @default(pending)
+  created_by  Int
+  creator     Faculty       @relation("event_request_creator", fields: [created_by], references: [id])
+  created_at  DateTime      @default(now())
+
+  @@map("event_request")
+}
+
+enum RequestStatus {
+  pending
+  approved
+  rejected
+}
+
+// ---------------------------------------------------------------------------
+// Real, approved events. This is what the landing page reads.
+// ---------------------------------------------------------------------------
+model Event {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String
+  club_id     Int
+  club        Club     @relation(fields: [club_id], references: [id])
+  venue       String
+  date_time   DateTime
+  approved_by Int
+  approver    Faculty  @relation("event_approver", fields: [approved_by], references: [id])
+  created_at  DateTime @default(now())
+
+  volunteers  EventVolunteer[]
+
+  @@map("event")
+}
+
+// ---------------------------------------------------------------------------
+// Explicit join table so the 5-volunteer-per-event cap and assigned_by can
+// be enforced/recorded in code.
+// ---------------------------------------------------------------------------
+model EventVolunteer {
+  id          Int      @id @default(autoincrement())
+  event_id    Int
+  event       Event    @relation(fields: [event_id], references: [id])
+  user_id     Int
+  user        User     @relation(fields: [user_id], references: [id])
+  assigned_at DateTime @default(now())
+
+  @@unique([event_id, user_id])
+  @@map("event_volunteer")
+}
